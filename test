@@ -1,0 +1,61 @@
+import unittest
+from src.validator import audit_decision, check_span, evaluate_batch, normalize_nfc
+
+
+class TestBRTextQARegression(unittest.TestCase):
+    def test_reg01_nfd_to_nfc(self):
+        nfd = "c\u0327"
+        nfc = "ç"
+        self.assertEqual(normalize_nfc(nfd), nfc)
+        res = check_span(nfd, 0, 1)
+        self.assertTrue(res.valid)
+        self.assertEqual(res.extracted_span, "ç")
+
+    def test_reg02_accents_preserved_raw(self):
+        for word in ("não", "está", "você"):
+            res = check_span(word, 0, len(word))
+            self.assertTrue(res.valid)
+            self.assertEqual(res.extracted_span, word)
+
+    def test_reg03_double_space_span(self):
+        text = "R$  100,00"
+        res = check_span(text, 4, 10)
+        self.assertTrue(res.valid)
+        self.assertEqual(res.extracted_span, "100,00")
+
+    def test_reg04_punctuation_boundary(self):
+        text = "pagamento, "
+        res = check_span(text, 0, 9)
+        self.assertTrue(res.valid)
+        self.assertEqual(res.extracted_span, "pagamento")
+
+    def test_reg05_ptbr_numbers_and_dates(self):
+        text = "Valor 1.250,50 em 12/05/2026"
+        self.assertEqual(check_span(text, 6, 14).extracted_span, "1.250,50")
+        self.assertEqual(check_span(text, 18, 28).extracted_span, "12/05/2026")
+
+    def test_audit_codes_f004(self):
+        self.assertEqual(audit_decision(True, "approve")["code"], "AUD-FV-01")
+        self.assertEqual(audit_decision(True, "ERROR")["code"], "AUD-OK-01")
+        self.assertEqual(audit_decision(False, "ERROR")["code"], "AUD-FR-01")
+        self.assertEqual(audit_decision(False, "approve")["code"], "AUD-OK-02")
+        self.assertEqual(
+            audit_decision(True, "approve", schema_valid=False)["code"],
+            "AUD-BLK-01",
+        )
+
+    def test_batch_false_green_rate(self):
+        batch = [
+            {"has_critical_or_major": True, "system_output": "approve"},
+            {"has_critical_or_major": True, "system_output": "ERROR"},
+            {"has_critical_or_major": False, "system_output": "approve"},
+            {"has_critical_or_major": False, "system_output": "ATTENTION"},
+            {"has_critical_or_major": True, "system_output": "approve", "schema_valid": False},
+        ]
+        summary = evaluate_batch(batch)
+        self.assertEqual(summary["false_green_denominator"], 2)
+        self.assertAlmostEqual(summary["false_green_rate"], 0.5)
+
+
+if __name__ == "__main__":
+    unittest.main()
