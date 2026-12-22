@@ -1,0 +1,11 @@
+# BR-TextQA — Especificação de Testes de Regressão `qa-v1` (F0-01)
+
+Regra-base: normalização Unicode NFC na ingestão; índices de *span* sempre referenciados na string NFC original antes de qualquer perfil (`raw` / normalizado).
+
+| ID | Caso de Teste | Entrada esperada | Critério de aprovação |
+|---|---|---|---|
+| REG-01 | Combinação NFD → NFC | `"c" + "\u0327"` vs `"ç"` | Ambos normalizados para `"ç"` em NFC; *span* preserva índice real da string NFC |
+| REG-02 | Acento agudo/circunflexo | `"não"`, `"está"`, `"você"` | Perfil `raw` preserva acentos; comparação sem acento não sobrescreve o *span* original |
+| REG-03 | Span deslocado por espaço extra | `"R$  100,00"` (duplo espaço) | *Span* aponta para os índices exatos da string NFC original |
+| REG-04 | Pontuação colada | `"pagamento, "` vs `"pagamento"` | Tokenização não perde nem desloca caracteres de fronteira |
+| REG-05 | Símbolos/números PT-BR | `"1.250,50"` e `"12/05/2026"` | Mantém vírgula/ponto e separadores intactos para avaliação de `G1` |
